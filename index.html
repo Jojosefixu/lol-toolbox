@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>League of Legends Toolbox</title>
+<meta name="description" content="Browse every League of Legends champion: roles, ratings and base stats from Riot's Data Dragon, with links to each champion's LoL Wiki page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a player's reference desk — quick to scan, rich when you open a champion
+   IDEA: a champion codex: a wall of portraits, each opening into a stat sheet
+   PICTURE: the portrait grid itself fills the first screen under a compact search bar
+   COLOUR and TYPE: deep blue-black ground, steel panels, antique gold accent, teal for magic; Marcellus display + Inter
+   LAYOUT: header with patch + controls, filter chips, responsive portrait grid, detail dialog, footer notice */
+:root{color-scheme:dark;--bg:#0a121c;--panel:#122030;--line:#24364a;--ink:#f0e9da;--soft:#a9b4c0;--gold:#c8aa6e;--gold2:#f0d79a;--teal:#4fc1c6;--red:#e0675a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#16283c,transparent 60%),var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Marcellus,Georgia,serif;font-weight:400;text-wrap:balance;margin:0;line-height:1.08}
+a{color:var(--gold2)}
+.band{padding:clamp(20px,3vw,36px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.band{padding-bottom:10px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px}
+.back{display:inline-block;color:var(--soft);text-decoration:none;font-size:14px;padding:8px 0;margin-bottom:6px}.back:hover{color:var(--gold2)}
+header h1{font-size:clamp(32px,5vw,50px);color:var(--gold2)}
+header p{color:var(--soft);margin:8px 0 0;max-width:60ch}
+.patch{font-size:14px;color:var(--soft);white-space:nowrap}
+.patch b{color:var(--ink);font-weight:600}
+.controls{display:grid;gap:10px;margin-top:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:760px){.controls{grid-template-columns:minmax(0,1fr) 220px auto}}
+.field{min-height:46px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:16px;width:100%}
+.btn{min-height:46px;padding:0 18px;border-radius:10px;border:1px solid var(--gold);background:transparent;color:var(--gold2);cursor:pointer;font-weight:600;white-space:nowrap}
+.btn:hover{background:rgba(200,170,110,.12)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:14px}
+.chip[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#1a1408;font-weight:600}
+.count{font-size:14px;color:var(--soft);margin-top:12px}
+</style>
+<header class="band"><div class="wrap">
+  <a class="back" href="https://jojosefixu.github.io/">← Back to portfolio</a>
+  <div class="top">
+    <div>
+      <h1>League of Legends Toolbox</h1>
+      <p>Every champion in one place. Search, filter by role, sort by stats, and open any champion for their base stats and a link to their full LoL Wiki page.</p>
+    </div>
+    <div class="patch" id="patch">Loading champion data…</div>
+  </div>
+  <div class="controls">
+    <input class="field" id="q" type="search" placeholder="Search champions (name or title)" aria-label="Search champions" autocomplete="off">
+    <select class="field" id="sort" aria-label="Sort by">
+      <option value="name">Sort: Name A–Z</option>
+      <option value="difficulty">Sort: Difficulty</option>
+      <option value="attack">Sort: Attack rating</option>
+      <option value="defense">Sort: Defense rating</option>
+      <option value="magic">Sort: Magic rating</option>
+      <option value="hp">Sort: Base health</option>
+      <option value="attackrange">Sort: Attack range</option>
+      <option value="movespeed">Sort: Move speed</option>
+    </select>
+    <button class="btn" id="random">Random champion</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="count" id="count" aria-live="polite"></div>
+</div></header>
+
+<style>
+main.band{padding-top:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:14px}
+.card{display:flex;flex-direction:column;text-align:left;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);cursor:pointer;overflow:hidden;transition:transform .15s,border-color .15s}
+.card:hover{transform:translateY(-3px);border-color:var(--gold)}
+.card img{width:100%;aspect-ratio:1;display:block;background:#0d1824}
+.card .t{padding:10px 10px 12px}
+.card b{display:block;font-family:Marcellus,serif;font-weight:400;font-size:17px;line-height:1.15}
+.card span{display:block;font-size:12.5px;color:var(--soft);margin-top:3px}
+.msg{padding:48px 0;text-align:center;color:var(--soft)}
+.skel{aspect-ratio:.78;border-radius:12px;background:linear-gradient(90deg,#122030,#182a3e,#122030);background-size:200% 100%;animation:sh 1.2s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+</style>
+<main class="band"><div class="wrap">
+  <div class="grid" id="grid"></div>
+</div></main>
+
+<style>
+dialog{width:min(920px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--gold);border-radius:16px;background:var(--bg);color:var(--ink);overflow:auto}
+dialog::backdrop{background:rgba(3,7,12,.75)}
+.hero{position:relative;aspect-ratio:1215/717;max-height:360px;width:100%;background:#0d1824 center/cover no-repeat}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,var(--bg))}
+.x{position:absolute;top:10px;right:10px;z-index:2;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(10,18,28,.8);cursor:pointer;font-size:20px}
+.dbody{padding:0 clamp(16px,3vw,32px) 28px;margin-top:-56px;position:relative}
+.dbody h2{font-size:clamp(32px,5vw,46px);color:var(--gold2)}
+.ttl{color:var(--soft);font-size:17px;margin-top:4px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.tags span{font-size:13px;padding:4px 10px;border-radius:6px;background:var(--panel);border:1px solid var(--line)}
+.blurb{color:var(--soft);margin:16px 0 0;max-width:70ch}
+.cols{display:grid;gap:24px;margin-top:22px}
+@media(min-width:720px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}}
+.cols h3{font-size:20px;margin-bottom:10px}
+.rate{display:grid;grid-template-columns:86px minmax(0,1fr) 28px;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+.meter{height:10px;border-radius:5px;background:var(--panel);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:5px}
+.rate b{text-align:right;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+td{padding:7px 0;border-bottom:1px solid var(--line)}
+td:not(:first-child){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td small{color:var(--soft)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.btn.main{background:var(--gold);color:#1a1408}
+.btn.main:hover{background:var(--gold2)}
+.nav{display:flex;gap:8px;margin-left:auto}
+</style>
+<dialog id="dlg" aria-label="Champion details"><div id="dcontent"></div></dialog>
+
+<style>
+footer{color:var(--soft);font-size:13px;padding-top:12px}
+footer p{max-width:90ch;margin:0 0 8px}
+</style>
+<footer class="band"><div class="wrap">
+  <p>Champion data and images come from Riot Games' public Data Dragon service and update automatically with each patch. Champion pages link to the League of Legends Wiki.</p>
+  <p>League of Legends Toolbox isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+</div></footer>
+
+<script>
+{
+const DD='https://ddragon.leagueoflegends.com';
+const ROLES=['All','Assassin','Fighter','Mage','Marksman','Support','Tank'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let champs=[],version='',role='All',shown=[];
+
+const wikiUrl=name=>'https://wiki.leagueoflegends.com/en-us/'+encodeURIComponent(name.replace(/ /g,'_'));
+const icon=c=>`${DD}/cdn/${version}/img/champion/${encodeURIComponent(c.image.full)}`;
+const splash=c=>`${DD}/cdn/img/champion/splash/${encodeURIComponent(c.id)}_0.jpg`;
+
+/* ---------- loading, with a cache so repeat visits skip the download ---------- */
+function readCache(){try{return JSON.parse(localStorage.getItem('lolToolbox')||'null')}catch(e){return null}}
+function writeCache(v,data){try{localStorage.setItem('lolToolbox',JSON.stringify({v,data}))}catch(e){}}
+async function load(){
+  $('#grid').innerHTML='<div class="skel"></div>'.repeat(18);
+  try{
+    const versions=await fetch(DD+'/api/versions.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+    version=versions[0];
+    const cached=readCache();let data,fromCache=false;
+    if(cached&&cached.v===version){data=cached.data;fromCache=true}
+    else{
+      const json=await fetch(`${DD}/cdn/${version}/data/en_US/champion.json`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+      data=Object.values(json.data);writeCache(version,data);
+    }
+    champs=data.sort((a,b)=>a.name.localeCompare(b.name));
+    $('#patch').innerHTML=`Patch <b>${esc(version)}</b> · <b>${champs.length}</b> champions${fromCache?' · loaded from cache':''}`;
+    render();openFromHash();
+  }catch(err){
+    const cached=readCache();
+    if(cached){version=cached.v;champs=cached.data;$('#patch').innerHTML=`Offline copy · patch <b>${esc(version)}</b>`;render();return}
+    $('#patch').textContent='Could not load data';
+    $('#grid').innerHTML='<div class="msg" style="grid-column:1/-1">Champion data couldn\'t be loaded. Check your connection and <button class="btn" id="retry">try again</button></div>';
+    $('#retry').onclick=load;
+  }
+}
+
+/* ---------- filtering, sorting, rendering ---------- */
+$('#chips').innerHTML=ROLES.map(r=>`<button class="chip" data-r="${r}" aria-pressed="${r==='All'}">${r}</button>`).join('');
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;role=b.dataset.r;document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));render()});
+$('#q').addEventListener('input',render);
+$('#sort').addEventListener('change',render);
+
+function sortKey(c,k){
+  if(k in c.info)return c.info[k];
+  return c.stats[k];
+}
+function render(){
+  const q=$('#q').value.trim().toLowerCase(),k=$('#sort').value;
+  shown=champs.filter(c=>(role==='All'||c.tags.includes(role))&&(!q||c.name.toLowerCase().includes(q)||c.title.toLowerCase().includes(q)));
+  if(k!=='name')shown.sort((a,b)=>sortKey(b,k)-sortKey(a,k)||a.name.localeCompare(b.name));
+  $('#count').textContent=`Showing ${shown.length} of ${champs.length} champions`+(role!=='All'?` · ${role}`:'');
+  $('#grid').innerHTML=shown.length?shown.map((c,i)=>`<button class="card" data-i="${i}"><img src="${icon(c)}" alt="" loading="lazy" width="120" height="120"><div class="t"><b>${esc(c.name)}</b><span>${esc(c.tags.join(' · '))}</span></div></button>`).join('')
+    :'<div class="msg" style="grid-column:1/-1">No champions match. Try a different search or role.</div>';
+}
+$('#grid').addEventListener('click',e=>{const b=e.target.closest('.card');if(b)openChamp(+b.dataset.i)});
+
+/* ---------- detail dialog ---------- */
+const dlg=$('#dlg');let cur=-1;
+const RATE=[['attack','Attack','var(--red)'],['defense','Defense','#7fae6a'],['magic','Magic','var(--teal)'],['difficulty','Difficulty','var(--gold)']];
+const f=n=>Number.isInteger(n)?n:+n.toFixed(2);
+function statRows(s){
+  const rows=[['Health',s.hp,s.hpperlevel],['Health regen',s.hpregen,s.hpregenperlevel],['Resource',s.mp,s.mpperlevel],['Armor',s.armor,s.armorperlevel],['Magic resist',s.spellblock,s.spellblockperlevel],['Attack damage',s.attackdamage,s.attackdamageperlevel],['Attack speed',s.attackspeed,s.attackspeedperlevel,'%'],['Attack range',s.attackrange],['Move speed',s.movespeed]];
+  return rows.map(([n,b,p,u])=>`<tr><td>${n}</td><td>${f(b)}</td><td>${p?`<small>+${f(p)}${u||''} / level</small>`:''}</td></tr>`).join('');
+}
+function openChamp(i){
+  cur=i;const c=shown[i];if(!c)return;
+  $('#dcontent').innerHTML=`
+    <div class="hero" style="background-image:url('${splash(c)}')"><button class="x" id="close" aria-label="Close">✕</button></div>
+    <div class="dbody">
+      <h2>${esc(c.name)}</h2><div class="ttl">${esc(c.title.charAt(0).toUpperCase()+c.title.slice(1))}</div>
+      <div class="tags">${c.tags.map(t=>`<span>${esc(t)}</span>`).join('')}<span>Resource: ${esc(c.partype||'None')}</span></div>
+      <p class="blurb">${esc(c.blurb)}</p>
+      <div class="cols">
+        <div><h3>Ratings</h3>${RATE.map(([k,n,col])=>`<div class="rate"><span>${n}</span><div class="meter"><i style="width:${c.info[k]*10}%;background:${col}"></i></div><b>${c.info[k]}</b></div>`).join('')}
+          <p class="blurb" style="font-size:13px">Riot's own 0–10 ratings for this champion.</p></div>
+        <div><h3>Base stats</h3><table><tbody>${statRows(c.stats)}</tbody></table></div>
+      </div>
+      <div class="acts">
+        <a class="btn main" href="${wikiUrl(c.name)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Open on LoL Wiki ↗</a>
+        <div class="nav"><button class="btn" id="prev" aria-label="Previous champion">←</button><button class="btn" id="next" aria-label="Next champion">→</button></div>
+      </div>
+    </div>`;
+  $('#close').onclick=()=>dlg.close();
+  $('#prev').onclick=()=>openChamp((cur-1+shown.length)%shown.length);
+  $('#next').onclick=()=>openChamp((cur+1)%shown.length);
+  if(!dlg.open)dlg.showModal();
+  dlg.scrollTop=0;
+  history.replaceState(null,'','#'+c.id);
+}
+dlg.addEventListener('close',()=>history.replaceState(null,'',location.pathname));
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+dlg.addEventListener('keydown',e=>{if(e.key==='ArrowRight')$('#next')?.click();else if(e.key==='ArrowLeft')$('#prev')?.click()});
+function openFromHash(){
+  const id=decodeURIComponent(location.hash.slice(1));if(!id)return;
+  const i=shown.findIndex(c=>c.id.toLowerCase()===id.toLowerCase());if(i>=0)openChamp(i);
+}
+$('#random').onclick=()=>{if(shown.length)openChamp(Math.floor(Math.random()*shown.length))};
+
+load();
+}
+</script>
+</body>
+</html>
